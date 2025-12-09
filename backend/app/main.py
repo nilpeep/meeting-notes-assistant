@@ -1,6 +1,9 @@
 # app/main.py
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.api.v1.routes import auth
+from app.api.v1.routes import sessions 
+
 
 from app.core.config import settings
 from app.api.v1.routes import auth  # diğer router'lar eklenecek
@@ -8,6 +11,7 @@ from app.db.session import engine, Base
 
 
 def create_app() -> FastAPI:
+    
     app = FastAPI(title="Meeting Notes Assistant API")
 
     # CORS
@@ -24,6 +28,11 @@ def create_app() -> FastAPI:
 
     # Router'lar
     app.include_router(auth.router, prefix="/api/v1")
+    app.include_router(sessions.router, prefix="/api/v1")
+
+    
+
+    
 
     return app
 

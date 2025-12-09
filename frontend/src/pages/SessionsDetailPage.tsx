@@ -1,26 +1,38 @@
 import React from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
+import { Button } from "../components/ui/Button";
 
 export const SessionDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
 
-  // ileride: seçili oturumun detaylarını backend'den çek
-  // şimdilik sadece iskelet
   return (
     <AppShell>
       <div className="space-y-4">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">
-            Oturum detayı
-          </h1>
-          <p className="text-xs text-neutral-600 dark:text-neutral-400">
-            Oturum ID: <span className="font-mono">{id}</span>
-          </p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-xs px-3 py-1"
+              onClick={() => navigate(-1)}
+            >
+              ← Geri
+            </Button>
+            <div>
+              <h1 className="text-lg font-semibold tracking-tight">
+                Oturum detayı
+              </h1>
+              <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                Oturum ID: <span className="font-mono">{id}</span>
+              </p>
+            </div>
+          </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
-          <section className="md:col-span-2 space-y-3">
+          <section className="space-y-3 md:col-span-2">
             <div className="rounded-2xl border border-border-light p-4 text-xs dark:border-border-dark">
               <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
                 Realtime transkript (gelecek)
