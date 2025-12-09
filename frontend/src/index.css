@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Global siyah-beyaz vibe */
+:root {
+  color-scheme: light;
+  background-color: #f9f9f9;
+  color: #111111;
+}
+
+.dark {
+  color-scheme: dark;
+  background-color: #050505;
+  color: #f5f5f5;
+}
+
+body {
+  @apply bg-background-light text-text-light dark:bg-background-dark dark:text-text-dark;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "Inter", sans-serif;
+}
