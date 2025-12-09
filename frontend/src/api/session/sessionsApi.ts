@@ -49,3 +49,44 @@ export const updateSession = async (
 export const deleteSession = async (id: number): Promise<void> => {
   await apiClient.delete(`/sessions/${id}`);
 };
+
+export const uploadSessionAudio = async (
+  sessionId: number,
+  file: File
+): Promise<Session> => {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const { data } = await apiClient.post<Session>(
+    `/sessions/${sessionId}/audio`,
+    formData,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    }
+  );
+
+  return data;
+};
+
+export const fetchSessionAudioBlob = async (
+  sessionId: number
+): Promise<Blob> => {
+  const { data } = await apiClient.get(`/sessions/${sessionId}/audio`, {
+    responseType: "blob",
+  });
+  return data as Blob;
+};
+
+export const downloadSessionAudio = async (
+  sessionId: number
+): Promise<Blob> => {
+  const { data } = await apiClient.get(
+    `/sessions/${sessionId}/audio/download`,
+    {
+      responseType: "blob",
+    }
+  );
+  return data as Blob;
+};

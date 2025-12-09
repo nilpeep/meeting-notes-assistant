@@ -12,6 +12,11 @@ class Settings(BaseSettings):
 
     FRONTEND_ORIGIN: str = "http://localhost:5173"
 
+    AUDIO_UPLOAD_DIR: str = "uploaded_audio"
+    OPENAI_API_KEY: str | None = None
+    OPENAI_TRANSCRIPTION_MODEL: str = "gpt-4o-mini-transcribe"
+    OPENAI_DIARIZATION_MODEL: str = "gpt-4o-transcribe-diarize"
+    OPENAI_TRANSLATION_MODEL: str = "gpt-4o-mini"
     class Config:
         env_file = ".env"
 

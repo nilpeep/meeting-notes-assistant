@@ -1,8 +1,10 @@
 # app/main.py
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.v1.routes import auth
-from app.api.v1.routes import sessions 
+
+from app.api.v1.routes import auth, sessions, transcripts, notes
+
+
 
 
 from app.core.config import settings
@@ -29,6 +31,8 @@ def create_app() -> FastAPI:
     # Router'lar
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(sessions.router, prefix="/api/v1")
+    app.include_router(transcripts.router, prefix="/api/v1")
+    app.include_router(notes.router, prefix="/api/v1")
 
     
 
