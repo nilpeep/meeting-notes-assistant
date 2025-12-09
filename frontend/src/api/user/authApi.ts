@@ -1,4 +1,3 @@
-// src/api/user/authApi.ts
 import { apiClient } from "../client";
 
 export interface RegisterPayload {

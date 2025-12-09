@@ -1,11 +1,10 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: "class",
-  content: ["./index.html", "./src/**/*.{ts,tsx,js,jsx}"],
+  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
       colors: {
-        // Siyah-beyaz ağırlıklı palet
         background: {
           light: "#f9f9f9",
           dark: "#050505",
@@ -22,7 +21,7 @@ export default {
           light: "#111111",
           dark: "#f5f5f5",
         },
-        accent: "#d4d4d4", // hafif gri vurgu
+        accent: "#d4d4d4",
       },
       borderRadius: {
         xl: "1rem",

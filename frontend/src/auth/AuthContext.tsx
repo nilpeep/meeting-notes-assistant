@@ -1,12 +1,8 @@
 // src/auth/AuthContext.tsx
+
 import React, { createContext, useContext, useEffect, useState } from "react";
-import {
-  fetchMe,
-  loginUser,
-  type RegisterPayload,
-  type LoginPayload,
-  type User,
-} from "../api/user/authApi";
+import { fetchMe, loginUser, registerUser } from "../api/user/authApi";
+import type { RegisterPayload, LoginPayload, User } from "../api/user/authApi";
 
 interface AuthContextValue {
   user: User | null;
@@ -24,13 +20,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // sayfa refresh sonrası user bilgisini geri yükle
+  // Sayfa refresh sonrası user'ı tekrar yükle
   useEffect(() => {
     const token = window.localStorage.getItem("access_token");
     if (!token) {
       setIsLoading(false);
       return;
     }
+
     fetchMe()
       .then((u) => setUser(u))
       .catch(() => {
@@ -48,6 +45,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const register = async (payload: RegisterPayload) => {
+    // 1) Önce backend'de kullanıcıyı oluştur
+    await registerUser(payload);
+    // 2) Sonra otomatik login yap
     await login({ email: payload.email, password: payload.password });
   };
 
@@ -73,6 +73,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
 export const useAuth = (): AuthContextValue => {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  if (!ctx) {
+    throw new Error("useAuth must be used within AuthProvider");
+  }
   return ctx;
 };
