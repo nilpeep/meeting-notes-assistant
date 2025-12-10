@@ -1,19 +1,14 @@
-# app/main.py
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.routes import auth, sessions, transcripts, notes
-
-
-
+from app.api import realtime
 
 from app.core.config import settings
-from app.api.v1.routes import auth  # diğer router'lar eklenecek
 from app.db.session import engine, Base
 
 
 def create_app() -> FastAPI:
-    
     app = FastAPI(title="Meeting Notes Assistant API")
 
     # CORS
@@ -25,18 +20,17 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # DB tablolarını ilk etapta buradan oluştur (ileride Alembic'e geçeriz)
+    # DB tablolarını oluştur
     Base.metadata.create_all(bind=engine)
 
-    # Router'lar
+    # API v1 router'ları
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(sessions.router, prefix="/api/v1")
     app.include_router(transcripts.router, prefix="/api/v1")
     app.include_router(notes.router, prefix="/api/v1")
 
-    
-
-    
+    # WebSocket realtime endpoint'leri
+    app.include_router(realtime.router)
 
     return app
 

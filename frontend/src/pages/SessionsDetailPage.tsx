@@ -32,11 +32,23 @@ import {
 import type { Note } from "../api/session/notesApi";
 import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
+import { useLiveTranscript } from "../realtime/useLiveTranscript";
 
 export const SessionDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const sessionId = Number(id);
+
+  const numericSessionId = Number(sessionId); // zaten varsa bunu kullan
+  const {
+    text: liveText,
+    isConnected: isLiveConnected,
+    isStarting: isLiveStarting,
+    error: liveError,
+    start: startLive,
+    stop: stopLive,
+    clear: clearLive,
+  } = useLiveTranscript(Number(sessionId));
 
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -421,16 +433,89 @@ export const SessionDetailPage: React.FC = () => {
           {/* SOL TARAF: realtime placeholder + transkriptler */}
           <section className="space-y-3 md:col-span-2">
             {/* Realtime transcript placeholder (ileride gerçek olacak) */}
-            <Card className="text-xs space-y-2">
-              <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                Realtime transkript (gelecek)
-              </h2>
-              <p className="text-neutral-600 dark:text-neutral-400">
-                Burada canlı transkript akışı ve çeviri kontrolleri görünecek.
-                Toplantı bittikten sonra detaylı kişi ayrımlı transkript bu
-                oturuma kaydedilecek.
-              </p>
-            </Card>
+            <section className="space-y-3">
+              <Card className="text-xs space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                    Realtime transkript
+                  </h2>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="xs"
+                      disabled={isLiveStarting || isLiveConnected || !session}
+                      onClick={() => startLive()}
+                    >
+                      {isLiveStarting
+                        ? "Bağlanıyor..."
+                        : isLiveConnected
+                        ? "Bağlı"
+                        : "Canlıyı başlat"}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      disabled={!isLiveConnected}
+                      onClick={() => stopLive()}
+                    >
+                      Durdur
+                    </Button>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  Bu alan canlı toplantı sırasında geçici transkript gösterecek.
+                  Toplantı bittikten sonra detaylı, kişi ayrımlı ve
+                  timestamp&apos;li transkriptleri sağ taraftan ses kaydından
+                  oluşturabilirsin.
+                </p>
+
+                <div className="rounded-2xl border border-border-light bg-surface-light/60 p-3 text-[11px] leading-relaxed text-neutral-800 dark:border-border-dark dark:bg-surface-dark/60 dark:text-neutral-100">
+                  {liveText ? (
+                    <pre className="whitespace-pre-wrap font-mono text-[11px]">
+                      {liveText}
+                    </pre>
+                  ) : (
+                    <span className="text-neutral-500 dark:text-neutral-400">
+                      Henüz canlı transkript yok. Üstten{" "}
+                      <span className="font-medium">“Canlıyı başlat”</span>{" "}
+                      butonuna basarak demo akışı başlatabilirsin.
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[10px] text-neutral-500 dark:text-neutral-400">
+                    <span
+                      className={`inline-flex h-2 w-2 rounded-full ${
+                        isLiveConnected
+                          ? "bg-emerald-500"
+                          : "bg-neutral-400 dark:bg-neutral-600"
+                      }`}
+                    />
+                    <span>
+                      {isLiveConnected
+                        ? "Canlı bağlantı açık (demo)."
+                        : "Canlı bağlantı kapalı."}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="text-[10px] underline text-neutral-600 dark:text-neutral-300"
+                    onClick={() => clearLive()}
+                  >
+                    Metni temizle
+                  </button>
+                </div>
+
+                {liveError && (
+                  <p className="text-[11px] text-red-500">{liveError}</p>
+                )}
+              </Card>
+            </section>
 
             {/* Transkriptler */}
             <Card className="text-xs space-y-3">
