@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+
 import {
   getSession,
   updateSession,
@@ -7,6 +8,7 @@ import {
   fetchSessionAudioBlob,
   downloadSessionAudio,
 } from "../api/session/sessionsApi";
+
 import {
   fetchTranscriptsBySession,
   createTranscript,
@@ -16,13 +18,6 @@ import {
 } from "../api/session/transcriptsApi";
 import type { Transcript } from "../api/session/transcriptsApi";
 
-import { AppShell } from "../components/layout/AppShell";
-import { Button } from "../components/ui/Button";
-import { Card } from "../components/ui/Card";
-import { Textarea } from "../components/ui/Textarea";
-
-import type { Session } from "../api/session/sessionsApi";
-
 import {
   fetchNotesBySession,
   createNote,
@@ -30,8 +25,18 @@ import {
   deleteNote,
 } from "../api/session/notesApi";
 import type { Note } from "../api/session/notesApi";
+
+import { translateText } from "../api/translation"; // 🔁 canlı çeviri için
+
+import type { Session } from "../api/session/sessionsApi";
+
+import { AppShell } from "../components/layout/AppShell";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { Textarea } from "../components/ui/Textarea";
 import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
+
 import { useLiveTranscript } from "../realtime/useLiveTranscript";
 
 export const SessionDetailPage: React.FC = () => {
@@ -39,7 +44,7 @@ export const SessionDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const sessionId = Number(id);
 
-  const numericSessionId = Number(sessionId); // zaten varsa bunu kullan
+  // 🔊 WebSocket canlı transkript hook'u
   const {
     text: liveText,
     isConnected: isLiveConnected,
@@ -48,7 +53,7 @@ export const SessionDetailPage: React.FC = () => {
     start: startLive,
     stop: stopLive,
     clear: clearLive,
-  } = useLiveTranscript(Number(sessionId));
+  } = useLiveTranscript(sessionId);
 
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -85,6 +90,7 @@ export const SessionDetailPage: React.FC = () => {
   const [editingNote, setEditingNote] = useState<Note | null>(null);
   const [editingNoteTitle, setEditingNoteTitle] = useState("");
   const [editingNoteContent, setEditingNoteContent] = useState("");
+
   // audio upload
   const [audioUploading, setAudioUploading] = useState(false);
   const [audioFile, setAudioFile] = useState<File | null>(null);
@@ -92,6 +98,18 @@ export const SessionDetailPage: React.FC = () => {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioLoading, setAudioLoading] = useState(false);
 
+  // 🔁 canlı transkript çevirisi için state'ler
+  const [liveTargetLang, setLiveTargetLang] = useState("en");
+  const [translatedLiveText, setTranslatedLiveText] = useState("");
+  const [isTranslatingLive, setIsTranslatingLive] = useState(false);
+  const [translateLiveError, setTranslateLiveError] = useState<string | null>(
+    null
+  );
+  const [liveAutoTranslate, setLiveAutoTranslate] = useState(true);
+
+  // --------------------------
+  // Oturum + transkript + notları yükle
+  // --------------------------
   useEffect(() => {
     const loadAll = async () => {
       if (!sessionId) return;
@@ -125,10 +143,12 @@ export const SessionDetailPage: React.FC = () => {
     void loadAll();
   }, [sessionId]);
 
+  // --------------------------
+  // Ses dosyasını blob olarak çek
+  // --------------------------
   useEffect(() => {
     const loadAudio = async () => {
       if (!session || !session.audio_file_path) {
-        // Ses yoksa URL’i sıfırla
         setAudioUrl(null);
         return;
       }
@@ -153,7 +173,6 @@ export const SessionDetailPage: React.FC = () => {
 
     void loadAudio();
 
-    // cleanup: URL'i serbest bırak
     return () => {
       if (audioUrl) {
         window.URL.revokeObjectURL(audioUrl);
@@ -162,6 +181,63 @@ export const SessionDetailPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.id, session?.audio_file_path]);
 
+  // --------------------------
+  // Canlı transkript otomatik çeviri
+  // --------------------------
+  useEffect(() => {
+    if (!liveAutoTranslate) return;
+
+    if (!liveText.trim()) {
+      setTranslatedLiveText("");
+      setTranslateLiveError(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    const timeoutId = window.setTimeout(async () => {
+      setIsTranslatingLive(true);
+      setTranslateLiveError(null);
+      try {
+        const result = await translateText({
+          text: liveText,
+          targetLanguage: liveTargetLang,
+        });
+
+        if (!cancelled) {
+          setTranslatedLiveText(result);
+        }
+      } catch (err: any) {
+        console.error("live auto-translate error:", err);
+        if (!cancelled) {
+          setTranslateLiveError(
+            err?.response?.data?.detail ||
+              "Canlı çeviri sırasında bir hata oluştu."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsTranslatingLive(false);
+        }
+      }
+    }, 800);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [liveText, liveTargetLang, liveAutoTranslate]);
+
+  // canlı + çeviri metinlerini birlikte temizle
+  const handleClearLiveAll = () => {
+    clearLive();
+    setTranslatedLiveText("");
+    setTranslateLiveError(null);
+  };
+
+  // --------------------------
+  // Özet kaydet
+  // --------------------------
   const handleSaveSummary = async () => {
     if (!session) return;
     setIsSavingSummary(true);
@@ -182,6 +258,9 @@ export const SessionDetailPage: React.FC = () => {
     }
   };
 
+  // --------------------------
+  // Manuel transkript oluştur
+  // --------------------------
   const handleCreateTranscript = async (e: React.FormEvent) => {
     e.preventDefault();
     if (
@@ -204,13 +283,13 @@ export const SessionDetailPage: React.FC = () => {
       setTranscripts((prev) => [created, ...prev]);
       setNewTranscriptTitle("");
       setNewTranscriptContent("");
-      setIsCreatingTranscript(false);
     } catch (err: any) {
       console.error("createTranscript error:", err);
       setError(
         err?.response?.data?.detail ||
           "Transkript oluşturulurken bir hata oluştu."
       );
+    } finally {
       setIsCreatingTranscript(false);
     }
   };
@@ -248,9 +327,13 @@ export const SessionDetailPage: React.FC = () => {
     }
   };
 
+  // --------------------------
+  // Ses kaydından otomatik transkript
+  // --------------------------
   const handleGenerateFromAudio = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session || !sessionId) return;
+
     if (!session.audio_file_path) {
       setAutoError("Önce bu oturum için bir ses kaydı yüklemelisin.");
       return;
@@ -272,9 +355,7 @@ export const SessionDetailPage: React.FC = () => {
       });
 
       setTranscripts((prev) => [created, ...prev]);
-      // formu hafif resetle
       setAutoTitle("");
-      // dilleri istersen aynı bırak, kullanıcı tekrar tekrar kullanabilir
     } catch (err: any) {
       console.error("generateTranscriptFromAudio error:", err);
       setAutoError(
@@ -286,6 +367,9 @@ export const SessionDetailPage: React.FC = () => {
     }
   };
 
+  // --------------------------
+  // Not oluştur
+  // --------------------------
   const handleCreateNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sessionId || !noteContent.trim()) return;
@@ -346,7 +430,10 @@ export const SessionDetailPage: React.FC = () => {
       );
     }
   };
-  // audio upload handlers
+
+  // --------------------------
+  // Ses yükleme
+  // --------------------------
   const handleAudioFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
     setAudioFile(file);
@@ -361,7 +448,6 @@ export const SessionDetailPage: React.FC = () => {
       const updated = await uploadSessionAudio(session.id, audioFile);
       setSession(updated);
       setAudioFile(null);
-      // audio_file_path güncellenecek; yukarıdaki useEffect zaten yeniden blob çekecek
     } catch (err: any) {
       console.error("uploadSessionAudio error:", err);
       setAudioError(
@@ -373,6 +459,9 @@ export const SessionDetailPage: React.FC = () => {
     }
   };
 
+  // --------------------------
+  // Render
+  // --------------------------
   if (isLoading) {
     return (
       <AppShell>
@@ -408,6 +497,7 @@ export const SessionDetailPage: React.FC = () => {
   return (
     <AppShell>
       <div className="space-y-4">
+        {/* Başlık + geri */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Button
@@ -430,9 +520,9 @@ export const SessionDetailPage: React.FC = () => {
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
-          {/* SOL TARAF: realtime placeholder + transkriptler */}
+          {/* SOL TARAF: realtime + transkriptler */}
           <section className="space-y-3 md:col-span-2">
-            {/* Realtime transcript placeholder (ileride gerçek olacak) */}
+            {/* Realtime transcript + çeviri */}
             <section className="space-y-3">
               <Card className="text-xs space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -468,10 +558,11 @@ export const SessionDetailPage: React.FC = () => {
                 <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                   Bu alan canlı toplantı sırasında geçici transkript gösterecek.
                   Toplantı bittikten sonra detaylı, kişi ayrımlı ve
-                  timestamp&apos;li transkriptleri sağ taraftan ses kaydından
-                  oluşturabilirsin.
+                  timestamp&apos;li transkriptleri aşağıdaki ses kaydından
+                  transkript oluşturma bölümünden üretebilirsin.
                 </p>
 
+                {/* Orijinal canlı metin */}
                 <div className="rounded-2xl border border-border-light bg-surface-light/60 p-3 text-[11px] leading-relaxed text-neutral-800 dark:border-border-dark dark:bg-surface-dark/60 dark:text-neutral-100">
                   {liveText ? (
                     <pre className="whitespace-pre-wrap font-mono text-[11px]">
@@ -481,11 +572,67 @@ export const SessionDetailPage: React.FC = () => {
                     <span className="text-neutral-500 dark:text-neutral-400">
                       Henüz canlı transkript yok. Üstten{" "}
                       <span className="font-medium">“Canlıyı başlat”</span>{" "}
-                      butonuna basarak demo akışı başlatabilirsin.
+                      butonuna basarak akışı başlatabilirsin.
                     </span>
                   )}
                 </div>
 
+                {/* Çevrilmiş canlı metin */}
+                <div className="space-y-2 border-t border-border-light pt-2 dark:border-border-dark">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <select
+                        className="rounded-md border border-border-light bg-surface-light px-2 py-1 text-[11px] text-neutral-800 focus:outline-none focus:ring-1 focus:ring-neutral-500 dark:border-border-dark dark:bg-surface-dark dark:text-neutral-100"
+                        value={liveTargetLang}
+                        onChange={(e) => setLiveTargetLang(e.target.value)}
+                      >
+                        <option value="en">İngilizce</option>
+                        <option value="tr">Türkçe</option>
+                        <option value="de">Almanca</option>
+                        <option value="fr">Fransızca</option>
+                        <option value="es">İspanyolca</option>
+                      </select>
+
+                      <label className="flex items-center gap-1 text-[10px] text-neutral-600 dark:text-neutral-300">
+                        <input
+                          type="checkbox"
+                          checked={liveAutoTranslate}
+                          onChange={(e) =>
+                            setLiveAutoTranslate(e.target.checked)
+                          }
+                          className="h-3 w-3 rounded border-border-light text-black focus:ring-0 dark:border-border-dark"
+                        />
+                        Otomatik çeviri
+                      </label>
+                    </div>
+
+                    {isTranslatingLive && (
+                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400">
+                        Çevriliyor...
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl border border-border-light bg-surface-light/60 p-2 text-[11px] leading-relaxed text-neutral-800 dark:border-border-dark dark:bg-surface-dark/60 dark:text-neutral-100 h-24 overflow-y-auto">
+                    {translatedLiveText ? (
+                      <pre className="whitespace-pre-wrap text-[11px]">
+                        {translatedLiveText}
+                      </pre>
+                    ) : (
+                      <span className="text-neutral-500 dark:text-neutral-400">
+                        Çevrilmiş canlı transkript burada görünecek.
+                      </span>
+                    )}
+                  </div>
+
+                  {translateLiveError && (
+                    <p className="text-[11px] text-red-500">
+                      {translateLiveError}
+                    </p>
+                  )}
+                </div>
+
+                {/* Alt bar: status + temizle */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-[10px] text-neutral-500 dark:text-neutral-400">
                     <span
@@ -497,7 +644,7 @@ export const SessionDetailPage: React.FC = () => {
                     />
                     <span>
                       {isLiveConnected
-                        ? "Canlı bağlantı açık (demo)."
+                        ? "Canlı bağlantı açık."
                         : "Canlı bağlantı kapalı."}
                     </span>
                   </div>
@@ -505,7 +652,7 @@ export const SessionDetailPage: React.FC = () => {
                   <button
                     type="button"
                     className="text-[10px] underline text-neutral-600 dark:text-neutral-300"
-                    onClick={() => clearLive()}
+                    onClick={handleClearLiveAll}
                   >
                     Metni temizle
                   </button>
@@ -530,6 +677,7 @@ export const SessionDetailPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Manuel transkript formu */}
               <form
                 className="space-y-2 border-b border-border-light pb-3 dark:border-border-dark"
                 onSubmit={handleCreateTranscript}
@@ -701,7 +849,6 @@ export const SessionDetailPage: React.FC = () => {
             {error && <p className="text-[11px] text-red-500">{error}</p>}
           </section>
 
-          {/* SAĞ TARAF: özet + notlar */}
           {/* SAĞ TARAF: ses kaydı + özet + notlar */}
           <section className="space-y-3">
             {/* Ses kaydı */}
@@ -783,12 +930,115 @@ export const SessionDetailPage: React.FC = () => {
 
             {/* Özet */}
             <Card className="text-xs space-y-2">
-              {/* ... mevcut özet kodun ... */}
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                  Kısa özet
+                </h2>
+                <Button
+                  type="button"
+                  size="xs"
+                  disabled={isSavingSummary}
+                  onClick={() => void handleSaveSummary()}
+                >
+                  {isSavingSummary ? "Kaydediliyor..." : "Kaydet"}
+                </Button>
+              </div>
+
+              <Textarea
+                label="Bu oturuma ait kısa özet"
+                placeholder="Bu toplantının en önemli noktalarını buraya yazabilirsin."
+                value={summaryDraft}
+                onChange={(e) => setSummaryDraft(e.target.value)}
+              />
+              <p className="text-[10px] text-neutral-500 dark:text-neutral-500">
+                Bu alan sadece senin için; oturum listesinde küçük bir özet
+                olarak da kullanılabilir.
+              </p>
             </Card>
 
             {/* Notlar */}
             <Card className="text-xs space-y-3">
-              {/* ... mevcut notlar kodun ... */}
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                  Notlar
+                </h2>
+              </div>
+
+              <form className="space-y-2" onSubmit={handleCreateNote}>
+                <Input
+                  label="Başlık (opsiyonel)"
+                  placeholder="Örn: Eylem maddeleri"
+                  value={noteTitle}
+                  onChange={(e) => setNoteTitle(e.target.value)}
+                />
+                <Textarea
+                  label="İçerik"
+                  placeholder="Bu oturumla ilgili kişisel notlarını buraya ekleyebilirsin."
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                  required
+                />
+                <div className="flex justify-end">
+                  <Button type="submit" className="text-xs">
+                    Yeni not ekle
+                  </Button>
+                </div>
+              </form>
+
+              {noteError && (
+                <p className="text-[11px] text-red-500">{noteError}</p>
+              )}
+
+              {isLoadingNotes ? (
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  Notlar yükleniyor...
+                </p>
+              ) : notes.length === 0 ? (
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  Bu oturum için henüz notun yok.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {notes.map((n) => (
+                    <div
+                      key={n.id}
+                      className="rounded-2xl border border-border-light p-3 dark:border-border-dark"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          {n.title && (
+                            <p className="text-xs font-semibold">{n.title}</p>
+                          )}
+                          <p className="text-[11px] text-neutral-700 dark:text-neutral-200 whitespace-pre-wrap">
+                            {n.content}
+                          </p>
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-500">
+                            {new Date(n.created_at).toLocaleString()}
+                          </p>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="text-[11px] px-2 py-1"
+                            onClick={() => openEditNote(n)}
+                          >
+                            Düzenle
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="text-[11px] px-2 py-1 text-red-500 hover:text-red-600"
+                            onClick={() => void handleDeleteNote(n)}
+                          >
+                            Sil
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           </section>
         </div>

@@ -1,11 +1,18 @@
+# app/main.py
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1.routes import auth, sessions, transcripts, notes
-from app.api import realtime
-
 from app.core.config import settings
 from app.db.session import engine, Base
+
+from app.api.v1.routes import (
+    auth,
+    sessions,
+    transcripts,
+    notes,
+    translate,     # 🆕 buraya ekledik
+)
+from app.api import realtime
 
 
 def create_app() -> FastAPI:
@@ -13,24 +20,23 @@ def create_app() -> FastAPI:
 
     # CORS
     app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[settings.FRONTEND_ORIGIN],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+      CORSMiddleware,
+      allow_origins=[settings.FRONTEND_ORIGIN],
+      allow_credentials=True,
+      allow_methods=["*"],
+      allow_headers=["*"],
     )
 
-    # DB tablolarını oluştur
+    # DB tabloları
     Base.metadata.create_all(bind=engine)
 
-    # API v1 router'ları
+    # ✅ Prefix burada veriliyor: /api/v1
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(sessions.router, prefix="/api/v1")
     app.include_router(transcripts.router, prefix="/api/v1")
     app.include_router(notes.router, prefix="/api/v1")
-
-    # WebSocket realtime endpoint'leri
-    app.include_router(realtime.router)
+    app.include_router(translate.router, prefix="/api/v1")  # 🆕 kritik satır
+    app.include_router(realtime.router)  # WS için
 
     return app
 
